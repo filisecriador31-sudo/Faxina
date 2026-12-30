@@ -1,11 +1,17 @@
 name: APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -o *.zip
+        with:
+          fetch-depth: 0
+      - run: |
+          z=$(git log --name-only --pretty=format: -- '*.zip' | grep -m1 'zip$')
+          unzip -o "$z"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -14,7 +20,8 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: gradle assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: faxina-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+      - run: |
+          cp app/build/outputs/apk/debug/app-debug.apk app.apk
+          gh release create v${{ github.run_number }} app.apk --title "Faxina ${{ github.run_number }}" --notes ""
+        env:
+          GH_TOKEN: ${{ github.token }}
